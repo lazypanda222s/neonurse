@@ -308,7 +308,7 @@ eletro:{sist:"Renal / metabólico",o:"Distúrbios hidroeletrolíticos são alter
  sinais:["Sódio: confusão, cefaleia, convulsão.","Potássio: fraqueza, câimbras, arritmias (hipocalemia: onda U; hipercalemia: onda T apiculada).","Cálcio baixo: formigamento, espasmos (Chvostek, Trousseau)."],
  alerta:["K > 6,5 mEq/L ou com alteração no ECG.","Na < 120 mEq/L com convulsão."],
  tf:"Reposição conforme exame e prescrição: KCl (sempre diluído, em bomba), NaCl 20% (diluir para soluções hipertônicas), gluconato de cálcio, sulfato de magnésio; hipercalemia: gluconato de cálcio, insulina + glicose, salbutamol.",
- enf:{cuid:["KCl concentrado nunca em bolus: diluir e infundir em bomba (alta vigilância).","Correção do sódio lenta (risco de desmielinização osmótica)."],mon:["Balanço hídrico, peso, diurese, eletrólitos, ECG em alterações de potássio."],nanda:["Risco de desequilíbrio eletrolítico","Volume de líquidos excessivo ou deficiente"]},
+ enf:{cuid:["KCl concentrado nunca em bolus: diluir e infundir em bomba (alta vigilância).","Correção do sódio lenta (risco de desmielinização osmótica)."],mon:["Balanço hídrico, peso, diurese, eletrólitos, ECG em alterações de potássio."],nanda:["Risco de desequilíbrio eletrolítico","Volume de líquidos excessivo","Volume de líquidos deficiente"]},
  pub:{ped:"Necessidade hídrica pela regra de Holliday-Segar; maior risco de desidratação.",ido:"Menor sede e maior risco com diuréticos; hiponatremia é comum."},
  nao:["Potássio concentrado é medicamento de alta vigilância.","Correção rápida de sódio é perigosa."],
  conduta:"Conferir o exame, o ECG e a prescrição; preparar a solução com dupla checagem.",

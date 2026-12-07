@@ -26,7 +26,8 @@ Publique a pasta `neonurse` num hospedeiro gratuito de site estático (GitHub Pa
 - Escalas: `data/escalas.js`
 - Biblioteca: `data/biblioteca.js` + `biblioteca-2.js`, `-3`, `-4` (carregar depois do primeiro)
 - Fichas de doenças e fontes oficiais: `data/doencas.js`
+- Diagnósticos de enfermagem (nomes NANDA-I + guia próprio) e ligações com fármacos/doenças: `data/diagnosticos.js`
 
-Depois de alterar os arquivos, mude a versão em `sw.js` (hoje `neonurse-v5`; use `neonurse-v6` na próxima) para os aparelhos receberem a atualização.
+Depois de alterar os arquivos, mude a versão em `sw.js` (hoje `neonurse-v6`; use `neonurse-v7` na próxima) para os aparelhos receberem a atualização.
 
 > Material educativo. Não substitui a prescrição, a bula, o protocolo institucional nem o julgamento clínico.

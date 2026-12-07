@@ -295,3 +295,22 @@ ol.fisio li:not(:last-child)::after{content:"↓";position:absolute;left:16px;bo
 a.doe-link{color:#5aa9ff;font-weight:600;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
 a.doe-link:hover{color:#ff8a1f}
 a.tg.doe{background:#5aa9ff22;color:#5aa9ff}
+/* diagnósticos de enfermagem (layout inspirado em ficha de livro) */
+.dx-page{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:22px 22px 16px;max-width:900px}
+.dx-dom{font-weight:800;font-size:17px}
+.dx-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:var(--muted);font-size:14px;margin:6px 0 10px}
+.dx-t{font-size:24px;font-weight:700;margin:4px 0 6px;line-height:1.25}
+.dx-al{font-size:13px;color:var(--muted);margin-bottom:6px}
+.dx-def,.dx-ex{background:#2bb3a31f;border:1px solid #2bb3a355;border-radius:14px;padding:14px 16px;margin:14px 0;line-height:1.5}
+.dx-ex{background:#ff8a1f14;border-color:#ff8a1f44}
+.dx-def-h{font-weight:800;font-size:16px;margin-bottom:4px}
+.dx-hint{font-size:13px;color:var(--muted);margin-top:8px}
+.dx-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 28px}
+.dx-cols h3{font-size:17px;margin:10px 0 6px}
+.dx-ul{margin:0;padding-left:0;list-style:none}
+.dx-ul li{position:relative;padding-left:16px;margin:4px 0;line-height:1.45}
+.dx-ul li::before{content:"";position:absolute;left:2px;top:.62em;width:7px;height:7px;border-radius:50%;background:#7f9cc4}
+.dx-p{color:var(--muted);margin:0}
+.dx-foot{font-size:12.5px;color:var(--muted);margin-top:18px;border-top:1px solid var(--border);padding-top:10px}
+a.tg.dx{font-weight:600}
+@media (max-width:600px){.dx-page{padding:16px}.dx-t{font-size:21px}}
