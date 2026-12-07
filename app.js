@@ -583,7 +583,7 @@ function dxList(){
 }
 function viewDiagnosticos(){
   const doms = [["","Todos"], ...Object.entries(DX_DOM).filter(([k]) => DX.some(x => String(x.d) === k)).map(([k, v]) => [k, `${k}. ${v}`])];
-  return `${head("Diagnósticos de enfermagem", `${DX.length} diagnósticos mais usados · guia rápido`, {back:true})}
+  return `${head("Diagnósticos de enfermagem", `${DX.length} diagnósticos · guia rápido`, {back:true})}
   ${alertBox("info", "Nomes e domínios conforme a taxonomia <b>NANDA-I</b>. As explicações, os exemplos e os cuidados são um guia de estudo próprio do NeoNurse. <b>Para a definição oficial, o código e as características definidoras, consulte o livro NANDA-I (edição vigente)</b> e confira a redação exata do título.")}
   <div class="seg" style="margin-bottom:12px"><a class="chip on" href="#/diagnosticos">Diagnósticos (NANDA-I)</a><a class="chip" href="#/nic">Intervenções (NIC)</a><a class="chip" href="#/noc">Resultados (NOC)</a></div>
   ${searchBox("q-dx", "Buscar diagnóstico...", state.xq||"")}
@@ -624,11 +624,13 @@ const NN_AVISO = k => alertBox("info", `Títulos conforme a classificação <b>$
 function nnList(k){
   const q = norm(k === "NIC" ? state.iq || "" : state.oq || ""), M = k === "NIC" ? NICS : NOCS;
   const list = Object.values(M).filter(x => !q || norm(x.n + " " + x.o).includes(q)).sort((a, b) => a.n.localeCompare(b.n));
-  return list.length ? `<div class="grid two">${list.map(x => item(`#/${k.toLowerCase()}/${x.id}`, icBox(k === "NIC" ? "activity" : "gauge", k === "NIC" ? "blue" : "green"), esc(x.n), x.o)).join("")}</div>` : `<div class="empty-state">Nada encontrado.</div>`;
+  if (!list.length) return `<div class="empty-state">Nada encontrado.</div>`;
+  const grp = {}; list.forEach(x => { const l = norm(x.n).charAt(0).toUpperCase(); (grp[l] = grp[l] || []).push(x); });
+  return Object.keys(grp).sort().map(l => `<div class="sec">${l}<span class="tag">${grp[l].length}</span></div><div class="grid two">${grp[l].map(x => item(`#/${k.toLowerCase()}/${x.id}`, icBox(k === "NIC" ? "activity" : "gauge", k === "NIC" ? "blue" : "green"), esc(x.n), x.o)).join("")}</div>`).join("");
 }
 function viewNN(k){
   const M = k === "NIC" ? NICS : NOCS, qid = k === "NIC" ? "q-nic" : "q-noc";
-  return `${head(k === "NIC" ? "Intervenções de enfermagem (NIC)" : "Resultados esperados (NOC)", `${Object.keys(M).length} ${k === "NIC" ? "intervenções" : "resultados"} mais usados · guia rápido`, {back:true})}
+  return `${head(k === "NIC" ? "Intervenções de enfermagem (NIC)" : "Resultados esperados (NOC)", `${Object.keys(M).length} ${k === "NIC" ? "intervenções" : "resultados"} · guia rápido`, {back:true})}
   <div class="seg" style="margin-bottom:12px"><a class="chip ${k==="NIC"?"on":""}" href="#/nic">Intervenções (NIC)</a><a class="chip ${k==="NOC"?"on":""}" href="#/noc">Resultados (NOC)</a><a class="chip" href="#/diagnosticos">Diagnósticos (NANDA-I)</a></div>
   ${NN_AVISO(k)}
   <div class="card" style="margin-bottom:12px;font-size:13.5px;color:var(--muted)"><b style="color:var(--text)">Como se encaixa no processo de enfermagem:</b> o <b style="color:var(--text)">diagnóstico</b> (NANDA-I) diz qual é o problema ou risco → o <b style="color:var(--text)">resultado esperado</b> (NOC) diz aonde você quer chegar e como medir → a <b style="color:var(--text)">intervenção</b> (NIC) diz o que você vai fazer para chegar lá.</div>
@@ -827,13 +829,13 @@ function render(){
   else if (p === "noc") html = parts[1] ? viewNoc(parts[1]) : viewNN("NOC");
   else html = (V[p] || viewHome)();
   const main = $("#main"); main.innerHTML = `<div class="page">${html}</div>`;
-  bindView(p);
+  bindView(p, parts);
 }
 let lastHash = "";
 window.addEventListener("hashchange", () => { const keepScroll = false; render(); if (!keepScroll) window.scrollTo(0, 0); });
 
 // ---------- eventos ----------
-function bindView(p){
+function bindView(p, parts = []){
   if (p === "inicio" || p === ""){
     const q = $("#q-home"); if (!q) return;
     const upd = () => { state.hq = q.value; const has = q.value.trim(); $("#home-results").innerHTML = has ? searchResults(q.value) : ""; $("#home-body").hidden = !!has; };
