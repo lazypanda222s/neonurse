@@ -80,6 +80,16 @@ const DX_BY_NAME = {}; DX.forEach(x => [x.n, ...(x.al||[])].forEach(n => DX_BY_N
 const uniq = a => [...new Set(a.filter(Boolean))];
 const dxFarm = f => uniq([...((window.DX_FARM||{})[f.id]||[]), ...((window.DX_CAT||{})[f.cat]||[])]).filter(dxById);
 const dxDoe = c => uniq([...((FICHAS[c]||{}).enf?.nanda||[]).map(n => DX_BY_NAME[norm(n)]), ...((window.DX_DOE||{})[c]||[])]).filter(dxById);
+const slug = s => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const NICS = {}, NOCS = {};
+(window.NIC||[]).forEach(([n, o, a]) => NICS[slug(n)] = {id:slug(n), n, o, a});
+(window.NOC||[]).forEach(([n, o, e, ind]) => NOCS[slug(n)] = {id:slug(n), n, o, e, ind});
+const nicA = n => NICS[slug(n)] ? `<a class="tg nic" href="#/nic/${slug(n)}">${esc(n)} ›</a>` : `<span class="tg gray">${esc(n)}</span>`;
+const nocA = n => NOCS[slug(n)] ? `<a class="tg noc" href="#/noc/${slug(n)}">${esc(n)} ›</a>` : `<span class="tg gray">${esc(n)}</span>`;
+const nicNocBlock = (dxIds, extraNic=[]) => {
+  const noc = uniq(dxIds.flatMap(i => dxById(i).noc || [])).slice(0, 6), nic = uniq([...extraNic, ...dxIds.flatMap(i => dxById(i).nic || [])]).slice(0, 8);
+  return (noc.length ? `<div class="nn-h">Resultados esperados (NOC)</div><div class="tags">${noc.map(nocA).join("")}</div>` : "") + (nic.length ? `<div class="nn-h">Intervenções de enfermagem (NIC)</div><div class="tags">${nic.map(nicA).join("")}</div>` : "");
+};
 const dxChips = ids => `<div class="tags">${ids.map(i => { const x = dxById(i), tp = DX_TIPO[x.t]; return `<a class="tg dx ${tp[1]}" href="#/dx/${i}">${esc(x.n)} ›</a>`; }).join("")}</div>`;
 const fm = id => { const r = FMAP[id] || ["","",""]; return {d: r[0] ? r[0].split(",") : [], g: r[1], i: r[2]}; };
 const ESC_IC = {"Neurológico":["activity","purple"],"UTI":["monitor","purple"],"Segurança do paciente":["shield","yellow"],"Neonatologia":["baby","pink"],"Dor":["heart","red"],"Deterioração clínica":["alert","red"],"Centro cirúrgico":["clipboard","blue"],"Obstetrícia":["heart","pink"]};
@@ -95,6 +105,8 @@ function refItem(k){
   if (t === "e"){ const x = esca(id); if (!x) return ""; const [i,c] = ESC_IC[x.cat] || ["gauge","orange"]; return item(`#/escala/${id}`, icBox(i,c), x.n, x.d); }
   if (t === "t"){ const x = tema(id); if (!x) return ""; const a = area(x.a); return item(`#/tema/${id}`, icBox(a.ic, a.cor), x.t, x.d); }
   if (t === "p"){ const x = guia(id); if (!x) return ""; return item(`#/presc/${id}`, icBox(x.ic, x.cor), x.t, x.d); }
+  if (t === "i"){ const x = NICS[id]; if (!x) return ""; return item(`#/nic/${id}`, icBox("activity","blue"), esc(x.n), "Intervenção (NIC) · " + x.o); }
+  if (t === "o"){ const x = NOCS[id]; if (!x) return ""; return item(`#/noc/${id}`, icBox("gauge","green"), esc(x.n), "Resultado esperado (NOC) · " + x.o); }
   if (t === "x"){ const x = dxById(id); if (!x) return ""; return item(`#/dx/${id}`, icBox("clipboard","teal"), esc(x.n), `Diagnóstico de enfermagem · ${DX_TIPO[x.t][0]} · Domínio ${x.d}`); }
   if (t === "d"){ const x = FICHAS[id]; if (!x) return ""; return item(`#/doenca/${id}`, icBox("heart","red"), esc(DOE_N[id]), "Ficha de doença · " + x.sist); }
   return "";
@@ -117,6 +129,8 @@ function buildIndex(){
   ESC.forEach(e => INDEX.push({k:"e:"+e.id, t:e.n, tx:norm([e.n,e.d,e.cat].join(" ")), tn:norm(e.n), g:"Escalas"}));
   TEMAS.forEach(t => INDEX.push({k:"t:"+t.id, t:t.t, tx:norm([t.t,t.d,area(t.a).n,JSON.stringify(t.s)].join(" ")), tn:norm(t.t), g:"Biblioteca"}));
   Object.entries(FICHAS).forEach(([c, x]) => INDEX.push({k:"d:"+c, t:DOE_N[c], tx:norm([DOE_N[c], x.termo, "doenca ficha", JSON.stringify(x)].join(" ")), tn:norm(DOE_N[c]+" "+(x.termo||"")), g:"Doenças (fichas)"}));
+  Object.values(NICS).forEach(x => INDEX.push({k:"i:"+x.id, t:x.n, tx:norm([x.n,"nic intervencao enfermagem",x.o,x.a.join(" ")].join(" ")), tn:norm(x.n), g:"Intervenções (NIC)"}));
+  Object.values(NOCS).forEach(x => INDEX.push({k:"o:"+x.id, t:x.n, tx:norm([x.n,"noc resultado esperado",x.o,x.ind.join(" ")].join(" ")), tn:norm(x.n), g:"Resultados esperados (NOC)"}));
   DX.forEach(x => INDEX.push({k:"x:"+x.id, t:x.n, tx:norm([x.n,(x.al||[]).join(" "),"diagnostico enfermagem nanda",DX_DOM[x.d],x.o,(x.f||[]).join(" "),(x.c||[]).join(" ")].join(" ")), tn:norm(x.n), g:"Diagnósticos de enfermagem"}));
   GUIAS.forEach(g => INDEX.push({k:"p:"+g.id, t:g.t, tx:norm([g.t,g.d,"prescricao receita receituario cofen",JSON.stringify(g.s),(g.check||[]).join(" ")].join(" ")), tn:norm(g.t), g:"Prescrição"}));
 }
@@ -302,7 +316,7 @@ function viewFarmaco(id){
     ${bl("Administração", p(f.adm), "green")}
     ${bl("Efeitos adversos", p(f.ef), "red")}
     ${bl("Cuidados de enfermagem", `<ul>${(f.cuid||[]).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`, "yellow")}
-    ${(() => { const ids = dxFarm(f); return ids.length ? bl("Diagnósticos de enfermagem sugeridos", `${dxChips(ids)}<ul style="margin-top:10px">${ids.slice(0,3).map(i => { const x = dxById(i); return `<li><b>${esc(x.n)}:</b> ${esc(x.cuid[0])}</li>`; }).join("")}</ul><p style="font-size:12.5px;color:var(--muted)">Toque no diagnóstico para ver o que significa, como escrever e os cuidados. Confirme no NANDA-I e no seu julgamento clínico.</p>`, "teal") : ""; })()}
+    ${(() => { const ids = dxFarm(f); return ids.length ? bl("Diagnósticos de enfermagem sugeridos", `${dxChips(ids)}<ul style="margin-top:10px">${ids.slice(0,3).map(i => { const x = dxById(i); return `<li><b>${esc(x.n)}:</b> ${esc(x.cuid[0])}</li>`; }).join("")}</ul>${nicNocBlock(ids, ["Administração de medicamentos","Ensino: medicamentos prescritos"])}<p style="font-size:12.5px;color:var(--muted)">Toque no diagnóstico para ver o que significa, como escrever e os cuidados. Confirme no NANDA-I e no seu julgamento clínico.</p>`, "teal") : ""; })()}
     ${bl("Contraindicações e atenção", p(f.ci), "red")}
   </div></div>
   ${rxBlock(f)}
@@ -480,7 +494,7 @@ function viewBiblioteca(){
   return `${head("Biblioteca", "Clínica, procedimentos, exames e protocolos")}
   ${searchBox("q-bib", "Buscar tema, doença, exame ou procedimento...", state.bq)}
   <div id="bib-res"></div>
-  <div id="bib-body"><a class="hero" href="#/doencas" style="margin-bottom:14px"><div class="play">${ic("heart",22)}</div><div class="tx" style="flex:1"><div class="t">Doenças e condições</div><div class="d">${Object.keys(FICHAS).length} fichas: o que é, por que acontece, como reconhecer, tratar e cuidar</div></div>${ic("chev",22)}</a><a class="hero" href="#/diagnosticos" style="margin-bottom:14px;background:linear-gradient(135deg,#1f8f86,#2bb3a3)"><div class="play">${ic("clipboard",22)}</div><div class="tx" style="flex:1"><div class="t">Diagnósticos de enfermagem</div><div class="d">${DX.length} diagnósticos (NANDA-I): o que significa, como escrever, NOC, NIC e cuidados</div></div>${ic("chev",22)}</a><div class="tiles">${AREAS.map(a => { const n = TEMAS.filter(t => t.a === a.id).length; return `<a class="tile" href="#/area/${a.id}"><div class="ic" style="background:${cor(a.cor)}22;color:${cor(a.cor)}">${ic(a.ic)}</div><div class="t">${esc(a.n)}</div><div class="d">${n} temas</div></a>`; }).join("")}</div></div>`;
+  <div id="bib-body"><a class="hero" href="#/doencas" style="margin-bottom:14px"><div class="play">${ic("heart",22)}</div><div class="tx" style="flex:1"><div class="t">Doenças e condições</div><div class="d">${Object.keys(FICHAS).length} fichas: o que é, por que acontece, como reconhecer, tratar e cuidar</div></div>${ic("chev",22)}</a><a class="hero" href="#/diagnosticos" style="margin-bottom:14px;background:linear-gradient(135deg,#1f8f86,#2bb3a3)"><div class="play">${ic("clipboard",22)}</div><div class="tx" style="flex:1"><div class="t">Diagnósticos de enfermagem</div><div class="d">${DX.length} diagnósticos (NANDA-I): o que significa, como escrever, NOC, NIC e cuidados</div></div>${ic("chev",22)}</a><div class="grid two" style="margin-bottom:14px">${item("#/nic", icBox("activity","blue"), "Intervenções de enfermagem (NIC)", `${Object.keys(NICS).length} intervenções: o que é e o que fazer na prática`)}${item("#/noc", icBox("gauge","green"), "Resultados esperados (NOC)", `${Object.keys(NOCS).length} resultados: o que medir e a escala de 1 a 5`)}</div><div class="tiles">${AREAS.map(a => { const n = TEMAS.filter(t => t.a === a.id).length; return `<a class="tile" href="#/area/${a.id}"><div class="ic" style="background:${cor(a.cor)}22;color:${cor(a.cor)}">${ic(a.ic)}</div><div class="t">${esc(a.n)}</div><div class="d">${n} temas</div></a>`; }).join("")}</div></div>`;
 }
 function bibResults(){
   if (!state.bq.trim()) return "";
@@ -534,7 +548,7 @@ function viewDoenca(c){
     ["t","4. Como tratar?", B("Tratamento não farmacológico", x.nf, "green") + B("Tratamento farmacológico", x.tf, "blue") +
       (drugs.length ? `<div class="block"><h3><span class="dot" style="background:${cor("orange")}"></span>Medicamentos no bulário (${drugs.length})</h3><div class="tags">${drugs.map(f => `<a class="tg ${isCofen(f.id)?"green":"gray"}" href="#/farmaco/${f.id}">${esc(f.n)}</a>`).join("")}</div><p style="margin-top:8px"><a class="chip on" href="#/farmacos" data-doe="${c}">Ver com filtros em Fármacos</a></p><p style="font-size:12.5px;color:var(--muted)">Verde = consta no Anexo II da Res. Cofen 801/2026 (prescrição pelo enfermeiro conforme protocolo).</p></div>` : "") +
       B("Complicações e prognóstico", x.compl, "red") + B("Prevenção", x.prev, "green") + B("Notificação compulsória", x.notif, "yellow")],
-    ["c","5. Como cuidar?", B("Avaliação de enfermagem (anamnese e exame físico)", enf.av) + B("Cuidados e prescrição de enfermagem", enf.cuid, "green") + B("Monitoramento", enf.mon, "blue") + (() => { const ids = dxDoe(c); const sem = (enf.nanda||[]).filter(n => !DX_BY_NAME[norm(n)]); return ids.length || sem.length ? `<div class="block"><h3><span class="dot" style="background:${cor("purple")}"></span>Diagnósticos de enfermagem</h3>${dxChips(ids)}${sem.length?`<ul style="margin-top:8px">${sem.map(n => `<li>${esc(n)}</li>`).join("")}</ul>`:""}<p style="font-size:12.5px;color:var(--muted);margin-top:8px">Toque para ver o significado, um exemplo de como escrever e os cuidados.</p></div>` : ""; })() + B("Orientações de alta", enf.alta, "teal") +
+    ["c","5. Como cuidar?", B("Avaliação de enfermagem (anamnese e exame físico)", enf.av) + B("Cuidados e prescrição de enfermagem", enf.cuid, "green") + B("Monitoramento", enf.mon, "blue") + (() => { const ids = dxDoe(c); const sem = (enf.nanda||[]).filter(n => !DX_BY_NAME[norm(n)]); return ids.length || sem.length ? `<div class="block"><h3><span class="dot" style="background:${cor("purple")}"></span>Diagnósticos de enfermagem</h3>${dxChips(ids)}${sem.length?`<ul style="margin-top:8px">${sem.map(n => `<li>${esc(n)}</li>`).join("")}</ul>`:""}${nicNocBlock(ids)}<p style="font-size:12.5px;color:var(--muted);margin-top:8px">Toque para ver o significado, um exemplo de como escrever e os cuidados.</p></div>` : ""; })() + B("Orientações de alta", enf.alta, "teal") +
       (Object.keys(pub).length ? `<div class="block"><h3><span class="dot" style="background:${cor("pink")}"></span>Particularidades por público</h3><ul>${Object.entries(pub).map(([k, v]) => `<li><b>${esc((PUB_N[k]||[k])[0])}:</b> ${v}</li>`).join("")}</ul></div>` : "")]
   ].filter(q => q[2]);
   const hls = HL("Qual é a primeira conduta?", x.conduta, "go") + HL("O que não posso esquecer", x.nao, "key") + HL("O que o enfermeiro não deve fazer", x.naofazer, "stop") + HL("Erros comuns na assistência", x.erros, "stop") + HL("O que mais cai em prova", x.prova, "key") + HL("Como diferenciar de doenças parecidas", x.dd, "info") + HL("Como explicar ao paciente", x.leigo, "info");
@@ -571,6 +585,7 @@ function viewDiagnosticos(){
   const doms = [["","Todos"], ...Object.entries(DX_DOM).filter(([k]) => DX.some(x => String(x.d) === k)).map(([k, v]) => [k, `${k}. ${v}`])];
   return `${head("Diagnósticos de enfermagem", `${DX.length} diagnósticos mais usados · guia rápido`, {back:true})}
   ${alertBox("info", "Nomes e domínios conforme a taxonomia <b>NANDA-I</b>. As explicações, os exemplos e os cuidados são um guia de estudo próprio do NeoNurse. <b>Para a definição oficial, o código e as características definidoras, consulte o livro NANDA-I (edição vigente)</b> e confira a redação exata do título.")}
+  <div class="seg" style="margin-bottom:12px"><a class="chip on" href="#/diagnosticos">Diagnósticos (NANDA-I)</a><a class="chip" href="#/nic">Intervenções (NIC)</a><a class="chip" href="#/noc">Resultados (NOC)</a></div>
   ${searchBox("q-dx", "Buscar diagnóstico...", state.xq||"")}
   ${chips(doms, state.xdom||"", "data-xdom")}
   <div id="dx-list">${dxList()}</div>`;
@@ -594,13 +609,62 @@ function viewDx(id){
     </div>
     <div class="dx-ex"><div class="dx-def-h">Como escrever no prontuário (exemplo)</div>${esc(x.ex)}<div class="dx-hint">${x.t === "r" ? "Estrutura: título + <b>relacionado a</b> (fatores de risco). Não se usa “evidenciado por” em diagnóstico de risco." : x.t === "s" ? "Estrutura: título + <b>evidenciado por</b> (o desejo ou comportamento que mostra a disposição)." : "Estrutura: título + <b>relacionado a</b> (causa) + <b>evidenciado por</b> (sinais e sintomas que você observou)."}</div><button class="chip" data-copy="${esc(x.ex)}" style="margin-top:10px">Copiar exemplo</button></div>
     <div class="dx-cols">
-      <div><h3>Resultados esperados (NOC)</h3>${L(x.noc||[])}</div>
-      <div><h3>Intervenções (NIC)</h3>${L(x.nic||[])}</div>
+      <div><h3>Resultados esperados (NOC)</h3><div class="tags">${(x.noc||[]).map(nocA).join("")}</div></div>
+      <div><h3>Intervenções (NIC)</h3><div class="tags">${(x.nic||[]).map(nicA).join("")}</div></div>
     </div>
     <div class="block" style="margin-top:14px"><h3><span class="dot" style="background:${cor("green")}"></span>Cuidados / prescrição de enfermagem</h3>${L(x.cuid||[])}</div>
     ${does.length ? `<div class="sec">Aparece nas doenças</div><div class="tags">${does.map(([c, n]) => `<a class="tg doe" href="#/doenca/${c}">${esc(n)} ›</a>`).join("")}</div>` : ""}
     ${farms.length ? `<div class="sec">Medicamentos em que este diagnóstico é sugerido (${farms.length})</div><div class="tags">${farms.map(f => `<a class="tg gray" href="#/farmaco/${f.id}">${esc(f.n)}</a>`).join("")}</div>` : ""}
     <p class="dx-foot">Referência oficial: NANDA International. <i>Diagnósticos de enfermagem da NANDA-I: definições e classificação</i> — consulte a edição vigente para definição, código, características definidoras e fatores oficiais. Texto desta página: guia educativo próprio do NeoNurse.</p>
+  </div>`;
+}
+
+// ----- NIC e NOC -----
+const NN_AVISO = k => alertBox("info", `Títulos conforme a classificação <b>${k}</b>. As explicações e os exemplos são um guia de estudo próprio do NeoNurse. <b>Para a definição oficial, o código e a lista completa de ${k === "NIC" ? "atividades" : "indicadores"}, consulte o livro ${k}</b> (edição vigente).`);
+function nnList(k){
+  const q = norm(k === "NIC" ? state.iq || "" : state.oq || ""), M = k === "NIC" ? NICS : NOCS;
+  const list = Object.values(M).filter(x => !q || norm(x.n + " " + x.o).includes(q)).sort((a, b) => a.n.localeCompare(b.n));
+  return list.length ? `<div class="grid two">${list.map(x => item(`#/${k.toLowerCase()}/${x.id}`, icBox(k === "NIC" ? "activity" : "gauge", k === "NIC" ? "blue" : "green"), esc(x.n), x.o)).join("")}</div>` : `<div class="empty-state">Nada encontrado.</div>`;
+}
+function viewNN(k){
+  const M = k === "NIC" ? NICS : NOCS, qid = k === "NIC" ? "q-nic" : "q-noc";
+  return `${head(k === "NIC" ? "Intervenções de enfermagem (NIC)" : "Resultados esperados (NOC)", `${Object.keys(M).length} ${k === "NIC" ? "intervenções" : "resultados"} mais usados · guia rápido`, {back:true})}
+  <div class="seg" style="margin-bottom:12px"><a class="chip ${k==="NIC"?"on":""}" href="#/nic">Intervenções (NIC)</a><a class="chip ${k==="NOC"?"on":""}" href="#/noc">Resultados (NOC)</a><a class="chip" href="#/diagnosticos">Diagnósticos (NANDA-I)</a></div>
+  ${NN_AVISO(k)}
+  <div class="card" style="margin-bottom:12px;font-size:13.5px;color:var(--muted)"><b style="color:var(--text)">Como se encaixa no processo de enfermagem:</b> o <b style="color:var(--text)">diagnóstico</b> (NANDA-I) diz qual é o problema ou risco → o <b style="color:var(--text)">resultado esperado</b> (NOC) diz aonde você quer chegar e como medir → a <b style="color:var(--text)">intervenção</b> (NIC) diz o que você vai fazer para chegar lá.</div>
+  ${searchBox(qid, "Buscar...", (k === "NIC" ? state.iq : state.oq) || "")}
+  <div id="nn-list">${nnList(k)}</div>`;
+}
+function viewNic(id){
+  const x = NICS[id]; if (!x) return notFound(); addRecent("i:"+id);
+  const dxs = DX.filter(d => (d.nic||[]).some(n => slug(n) === id));
+  return `${head("", "", {back:true, right:favBtn("i:"+id)})}
+  <div class="dx-page">
+    <div class="dx-dom">Intervenção de enfermagem (NIC)</div>
+    <div class="dx-meta"><span>Código: consulte o livro NIC</span></div>
+    <h1 class="dx-t">${esc(x.n)}</h1>
+    <div class="dx-def"><div class="dx-def-h">O que é</div>${esc(x.o)}</div>
+    <h3 class="nn-h3">Na prática, o que fazer</h3><ul class="dx-ul">${x.a.map(i => `<li>${esc(i)}</li>`).join("")}</ul>
+    <div class="dx-ex"><div class="dx-def-h">Como escrever na prescrição de enfermagem</div>Use verbos de ação no infinitivo, com o que, como, quando e com que frequência. Ex.: “${esc(x.a[0])}” + a frequência (ex.: de 6/6 h, a cada plantão, antes das refeições) + quem executa, quando necessário.<div class="dx-hint">A intervenção NIC é o nome do conjunto de cuidados; na prescrição você escreve as <b>ações</b> (atividades) que fará.</div></div>
+    ${dxs.length ? `<div class="sec">Usada nos diagnósticos</div>${dxChips(dxs.map(d => d.id))}` : ""}
+    <p class="dx-foot">Referência oficial: <i>Classificação das Intervenções de Enfermagem (NIC)</i> — consulte a edição vigente para definição, código e atividades oficiais. Texto desta página: guia educativo próprio do NeoNurse.</p>
+  </div>`;
+}
+function viewNoc(id){
+  const x = NOCS[id]; if (!x) return notFound(); addRecent("o:"+id);
+  const dxs = DX.filter(d => (d.noc||[]).some(n => slug(n) === id)), es = (window.NOC_ESC||{})[x.e] || ["",""];
+  const pts = es[1].split(" · ");
+  return `${head("", "", {back:true, right:favBtn("o:"+id)})}
+  <div class="dx-page">
+    <div class="dx-dom">Resultado esperado (NOC)</div>
+    <div class="dx-meta"><span>Escala: ${esc(es[0])}</span><span>Código: consulte o livro NOC</span></div>
+    <h1 class="dx-t">${esc(x.n)}</h1>
+    <div class="dx-def"><div class="dx-def-h">O que mede</div>${esc(x.o)}</div>
+    <h3 class="nn-h3">O que observar para pontuar (indicadores)</h3><ul class="dx-ul">${x.ind.map(i => `<li>${esc(i)}</li>`).join("")}</ul>
+    <h3 class="nn-h3">Escala de 1 a 5</h3><div class="noc-scale">${pts.map((p, i) => `<div class="noc-p p${i+1}"><b>${i+1}</b><span>${esc(p.replace(/^\d+ = /, ""))}</span></div>`).join("")}</div>
+    <div class="dx-ex"><div class="dx-def-h">Como usar no plano de cuidados</div>Pontue na admissão (escore atual) e defina a meta (escore esperado) e o prazo. Ex.: “${esc(x.n)}: atual 2 → meta 4 em 72 h”. Reavalie a cada evolução.<div class="dx-hint">5 é sempre o melhor resultado; a meta precisa ser realista para o paciente.</div></div>
+    ${dxs.length ? `<div class="sec">Usado nos diagnósticos</div>${dxChips(dxs.map(d => d.id))}` : ""}
+    <p class="dx-foot">Referência oficial: <i>Classificação dos Resultados de Enfermagem (NOC)</i> — consulte a edição vigente para definição, código e indicadores oficiais. Texto desta página: guia educativo próprio do NeoNurse.</p>
   </div>`;
 }
 
@@ -734,7 +798,7 @@ function notFound(){ return `${head("Não encontrado", "", {back:true})}<div cla
 // ---------- navegação ----------
 const TABS = [["inicio","Início","home"],["farmacos","Fármacos","pill"],["calculos","Cálculos","calc"],["prescricao","Prescrição","clipboard"],["biblioteca","Biblioteca","book"],["escalas","Escalas","gauge"]];
 function parseHash(){ const h = location.hash.replace(/^#\/?/, ""); const [path, qs] = h.split("?"); const parts = path.split("/").filter(Boolean); const params = Object.fromEntries(new URLSearchParams(qs||"")); return {parts, params}; }
-function tabOf(p){ return {farmaco:"farmacos",calc:"calculos",tema:"biblioteca",area:"biblioteca",doenca:"biblioteca",doencas:"biblioteca",dx:"biblioteca",diagnosticos:"biblioteca",escala:"escalas",revisao:"inicio",presc:"prescricao",receita:"prescricao"}[p] || p || "inicio"; }
+function tabOf(p){ return {farmaco:"farmacos",calc:"calculos",tema:"biblioteca",area:"biblioteca",doenca:"biblioteca",doencas:"biblioteca",dx:"biblioteca",diagnosticos:"biblioteca",nic:"biblioteca",noc:"biblioteca",escala:"escalas",revisao:"inicio",presc:"prescricao",receita:"prescricao"}[p] || p || "inicio"; }
 function renderNav(active){
   $("#nav").innerHTML = `<div class="brand"><svg width="30" height="30" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#ff8a1f"/><path d="M27 16h10v11h11v10H37v11H27V37H16V27h11z" fill="#1a0d00"/></svg>NeoNurse</div>` +
     TABS.map(([id,l,i]) => `<a href="#/${id}" class="${active===id?"on":""}">${ic(i)}<span>${l}</span></a>`).join("");
@@ -759,6 +823,8 @@ function render(){
   else if (p === "area") html = viewArea(parts[1]);
   else if (p === "doenca") html = viewDoenca(parts[1]);
   else if (p === "dx") html = viewDx(parts[1]);
+  else if (p === "nic") html = parts[1] ? viewNic(parts[1]) : viewNN("NIC");
+  else if (p === "noc") html = parts[1] ? viewNoc(parts[1]) : viewNN("NOC");
   else html = (V[p] || viewHome)();
   const main = $("#main"); main.innerHTML = `<div class="page">${html}</div>`;
   bindView(p);
@@ -779,6 +845,7 @@ function bindView(p){
   if (p === "escalas"){ const q = $("#q-esc"); q.addEventListener("input", () => { state.eq = q.value; const pos = q.selectionStart; render(); const n = $("#q-esc"); n.focus(); n.setSelectionRange(pos, pos); }); }
   if (p === "biblioteca"){ const q = $("#q-bib"); const upd = () => { state.bq = q.value; $("#bib-res").innerHTML = bibResults(); $("#bib-body").hidden = !!q.value.trim(); }; q.addEventListener("input", upd); if (q.value) upd(); }
   if (p === "calc"){ bindDrugPicker(); }
+  if ((p === "nic" || p === "noc") && !parts[1]){ const q = $(p === "nic" ? "#q-nic" : "#q-noc"); q.addEventListener("input", () => { state[p === "nic" ? "iq" : "oq"] = q.value; $("#nn-list").innerHTML = nnList(p.toUpperCase()); }); }
   if (p === "diagnosticos"){ const q = $("#q-dx"); q.addEventListener("input", () => { state.xq = q.value; $("#dx-list").innerHTML = dxList(); }); }
   if (p === "doencas"){ const q = $("#q-doe"); q.addEventListener("input", () => { state.dq = q.value; const qq = norm(q.value); const l = DOENCAS.filter(([c, n]) => FICHAS[c] && (!qq || norm(n + " " + FICHAS[c].sist + " " + FICHAS[c].o).includes(qq))); $("#doe-list").innerHTML = l.map(([c]) => doeItem(c)).join("") || `<div class="empty-state">Nada encontrado.</div>`; }); }
   if (p === "prescricao"){ const q = $("#q-presc"); q.addEventListener("input", () => { state.pq = q.value; $("#presc-guias").innerHTML = prescGuias(); $("#cofen-list").innerHTML = cofenList(); }); }

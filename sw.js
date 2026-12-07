@@ -1,7 +1,7 @@
 // Service worker: guarda o app para funcionar offline. Mude a versão ao atualizar os arquivos.
-const CACHE = "neonurse-v6";
+const CACHE = "neonurse-v7";
 const FILES = ["./", "index.html", "styles.css", "app.js", "manifest.webmanifest",
-  "data/farmacos.js", "data/farmacos-aps.js", "data/prescricao.js", "data/filtros.js", "data/calculos.js", "data/escalas.js", "data/biblioteca.js", "data/biblioteca-2.js", "data/biblioteca-3.js", "data/biblioteca-4.js", "data/doencas.js", "data/diagnosticos.js",
+  "data/farmacos.js", "data/farmacos-aps.js", "data/prescricao.js", "data/filtros.js", "data/calculos.js", "data/escalas.js", "data/biblioteca.js", "data/biblioteca-2.js", "data/biblioteca-3.js", "data/biblioteca-4.js", "data/doencas.js", "data/diagnosticos.js", "data/nicnoc.js",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
