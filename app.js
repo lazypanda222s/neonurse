@@ -511,7 +511,7 @@ function viewArea(id){
 function viewTema(id){
   const t = tema(id); if (!t) return notFound(); addRecent("t:"+id);
   const a = area(t.a);
-  const secs = t.s.map(([h, body]) => `<div class="block"><h3><span class="dot" style="background:${cor(a.cor)}"></span>${esc(h)}</h3>${Array.isArray(body)?`<ul>${body.map(x => `<li>${x}</li>`).join("")}</ul>`:`<p>${body}</p>`}</div>`);
+  const secs = t.s.map(([h, body]) => `<div class="block${/^\s*<div class="ilu-grid/.test(body) ? " full" : ""}"><h3><span class="dot" style="background:${cor(a.cor)}"></span>${esc(h)}</h3>${Array.isArray(body)?`<ul>${body.map(x => `<li>${x}</li>`).join("")}</ul>`:/^\s*<div/.test(body)?body:`<p>${body}</p>`}</div>`);
   const half = Math.ceil(secs.length/2);
   const links = [...(t.f||[]).map(x => "f:"+x), ...(t.c||[]).map(x => "c:"+x), ...(t.e||[]).map(x => "e:"+x)].map(refItem).filter(Boolean);
   return `${head(esc(t.t), esc(t.d), {back:true, right:favBtn("t:"+id)})}
