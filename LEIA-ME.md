@@ -29,6 +29,6 @@ Publique a pasta `neonurse` num hospedeiro gratuito de site estático (GitHub Pa
 - Diagnósticos de enfermagem (nomes NANDA-I + guia próprio) e ligações com fármacos/doenças: `data/diagnosticos.js`
 - Intervenções (NIC) e resultados (NOC) — títulos oficiais + guia próprio: `data/nicnoc.js` + `data/nicnoc-2.js` (demais títulos); diagnósticos extras em `data/diagnosticos-2.js`
 
-Depois de alterar os arquivos, mude a versão em `sw.js` (hoje `neonurse-v8`; use `neonurse-v9` na próxima) para os aparelhos receberem a atualização.
+Depois de alterar os arquivos, mude a versão em `sw.js` (hoje `neonurse-v9`; use `neonurse-v10` na próxima) para os aparelhos receberem a atualização.
 
 > Material educativo. Não substitui a prescrição, a bula, o protocolo institucional nem o julgamento clínico.

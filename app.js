@@ -75,15 +75,17 @@ const DOENCAS = window.DOENCAS || [], FMAP = window.FILTRO_MAP || {}, CONTROLE =
 const DOE_N = Object.fromEntries(DOENCAS);
 const FICHAS = window.FICHAS || {}, FONTES = window.FONTES || {};
 const DX = window.DX || [], DX_DOM = window.DX_DOM || {}, DX_TIPO = window.DX_TIPO || {};
-const dxById = id => DX.find(x => x.id === id);
+const DX_ALIAS = window.DX_ALIAS || {}, dxRes = id => DX_ALIAS[id] || id;
+const dxById = id => DX.find(x => x.id === dxRes(id));
 const DX_BY_NAME = {}; DX.forEach(x => [x.n, ...(x.al||[])].forEach(n => DX_BY_NAME[norm(n)] = x.id));
 const uniq = a => [...new Set(a.filter(Boolean))];
-const dxFarm = f => uniq([...((window.DX_FARM||{})[f.id]||[]), ...((window.DX_CAT||{})[f.cat]||[])]).filter(dxById);
-const dxDoe = c => uniq([...((FICHAS[c]||{}).enf?.nanda||[]).map(n => DX_BY_NAME[norm(n)]), ...((window.DX_DOE||{})[c]||[])]).filter(dxById);
+const dxFarm = f => uniq([...((window.DX_FARM||{})[f.id]||[]), ...((window.DX_CAT||{})[f.cat]||[])].map(dxRes)).filter(dxById);
+const dxDoe = c => uniq([...((FICHAS[c]||{}).enf?.nanda||[]).map(n => DX_BY_NAME[norm(n)]), ...((window.DX_DOE||{})[c]||[])].map(dxRes)).filter(dxById);
 const slug = s => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const NICS = {}, NOCS = {};
-(window.NIC||[]).forEach(([n, o, a]) => NICS[slug(n)] = {id:slug(n), n, o, a});
-(window.NOC||[]).forEach(([n, o, e, ind]) => NOCS[slug(n)] = {id:slug(n), n, o, e, ind});
+const addX = (a, x) => a.concat((x||[]).filter(i => !a.some(j => norm(j) === norm(i))));
+(window.NIC||[]).forEach(([n, o, a]) => NICS[slug(n)] = {id:slug(n), n, o, a:addX(a, (window.NIC_X||{})[n])});
+(window.NOC||[]).forEach(([n, o, e, ind]) => NOCS[slug(n)] = {id:slug(n), n, o, e, ind:addX(ind, (window.NOC_X||{})[n])});
 const nicA = n => NICS[slug(n)] ? `<a class="tg nic" href="#/nic/${slug(n)}">${esc(n)} ›</a>` : `<span class="tg gray">${esc(n)}</span>`;
 const nocA = n => NOCS[slug(n)] ? `<a class="tg noc" href="#/noc/${slug(n)}">${esc(n)} ›</a>` : `<span class="tg gray">${esc(n)}</span>`;
 const nicNocBlock = (dxIds, extraNic=[]) => {
@@ -127,7 +129,7 @@ function buildIndex(){
   FARM.forEach(f => INDEX.push({k:"f:"+f.id, t:f.n, tx:norm([f.n,f.com,f.cls,f.cat,f.ind,f.ad,f.ped,f.dil,f.adm,f.ef,(f.cuid||[]).join(" "),f.ci,fm(f.id).d.map(x => DOE_N[x]).join(" ")].join(" ")), tn:norm(f.n+" "+f.com), g:"Fármacos"}));
   CALCS.forEach(c => INDEX.push({k:"c:"+c.id, t:c.n, tx:norm([c.n,c.d,catOf(c.cat).n,c.f.map(x=>x.l).join(" ")].join(" ")), tn:norm(c.n), g:"Calculadoras"}));
   ESC.forEach(e => INDEX.push({k:"e:"+e.id, t:e.n, tx:norm([e.n,e.d,e.cat].join(" ")), tn:norm(e.n), g:"Escalas"}));
-  TEMAS.forEach(t => INDEX.push({k:"t:"+t.id, t:t.t, tx:norm([t.t,t.d,area(t.a).n,JSON.stringify(t.s)].join(" ")), tn:norm(t.t), g:"Biblioteca"}));
+  TEMAS.forEach(t => INDEX.push({k:"t:"+t.id, t:t.t, tx:norm([t.t,t.d,area(t.a).n,JSON.stringify(t.s).replace(/<svg[\s\S]*?<\/svg>|<[^>]+>/g, " ")].join(" ")), tn:norm(t.t), g:"Biblioteca"}));
   Object.entries(FICHAS).forEach(([c, x]) => INDEX.push({k:"d:"+c, t:DOE_N[c], tx:norm([DOE_N[c], x.termo, "doenca ficha", JSON.stringify(x)].join(" ")), tn:norm(DOE_N[c]+" "+(x.termo||"")), g:"Doenças (fichas)"}));
   Object.values(NICS).forEach(x => INDEX.push({k:"i:"+x.id, t:x.n, tx:norm([x.n,"nic intervencao enfermagem",x.o,x.a.join(" ")].join(" ")), tn:norm(x.n), g:"Intervenções (NIC)"}));
   Object.values(NOCS).forEach(x => INDEX.push({k:"o:"+x.id, t:x.n, tx:norm([x.n,"noc resultado esperado",x.o,x.ind.join(" ")].join(" ")), tn:norm(x.n), g:"Resultados esperados (NOC)"}));
@@ -316,7 +318,7 @@ function viewFarmaco(id){
     ${bl("Administração", p(f.adm), "green")}
     ${bl("Efeitos adversos", p(f.ef), "red")}
     ${bl("Cuidados de enfermagem", `<ul>${(f.cuid||[]).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`, "yellow")}
-    ${(() => { const ids = dxFarm(f); return ids.length ? bl("Diagnósticos de enfermagem sugeridos", `${dxChips(ids)}<ul style="margin-top:10px">${ids.slice(0,3).map(i => { const x = dxById(i); return `<li><b>${esc(x.n)}:</b> ${esc(x.cuid[0])}</li>`; }).join("")}</ul>${nicNocBlock(ids, ["Administração de medicamentos","Ensino: medicamentos prescritos"])}<p style="font-size:12.5px;color:var(--muted)">Toque no diagnóstico para ver o que significa, como escrever e os cuidados. Confirme no NANDA-I e no seu julgamento clínico.</p>`, "teal") : ""; })()}
+    ${(() => { const ids = dxFarm(f); return ids.length ? bl("Diagnósticos de enfermagem sugeridos", `${dxChips(ids)}<ul style="margin-top:10px">${ids.slice(0,3).map(i => { const x = dxById(i); return `<li><b>${esc(x.n)}:</b> ${esc((x.cuid||[])[0] || x.o)}</li>`; }).join("")}</ul>${nicNocBlock(ids, ["Administração de medicamentos","Ensino: medicamentos prescritos"])}<p style="font-size:12.5px;color:var(--muted)">Toque no diagnóstico para ver o que significa, como escrever e os cuidados. Confirme no NANDA-I e no seu julgamento clínico.</p>`, "teal") : ""; })()}
     ${bl("Contraindicações e atenção", p(f.ci), "red")}
   </div></div>
   ${rxBlock(f)}
@@ -575,39 +577,50 @@ function viewDoenca(c){
 // ----- diagnósticos de enfermagem -----
 function dxList(){
   const q = norm(state.xq || ""), dom = state.xdom || "";
-  const list = DX.filter(x => (!dom || String(x.d) === dom) && (!q || norm([x.n, (x.al||[]).join(" "), x.o, DX_DOM[x.d]].join(" ")).includes(q))).sort((a, b) => a.d - b.d || a.n.localeCompare(b.n));
+  const list = DX.filter(x => (!dom || String(x.d) === dom) && (!q || norm([x.n, x.cod||"", (x.al||[]).join(" "), x.o, DX_DOM[x.d]].join(" ")).includes(q))).sort((a, b) => (a.ret?1:0) - (b.ret?1:0) || a.d - b.d || a.n.localeCompare(b.n));
   if (!list.length) return `<div class="empty-state">Nenhum diagnóstico encontrado.</div>`;
   let out = "", last = 0;
-  list.forEach(x => { if (x.d !== last){ out += `${last ? "</div>" : ""}<div class="sec">Domínio ${x.d} • ${esc(DX_DOM[x.d])}</div><div class="grid two">`; last = x.d; } const tp = DX_TIPO[x.t]; out += item(`#/dx/${x.id}`, icBox("clipboard", tp[1]), esc(x.n), x.o, `<div class="tags"><span class="tg ${tp[1]}">${tp[0]}</span></div>`); });
+  list.forEach(x => { const g = x.ret ? "ret" : x.d; if (g !== last){ out += `${last ? "</div>" : ""}<div class="sec">${x.ret ? "Títulos de edições anteriores (não constam na 2024–2026)" : `Domínio ${x.d} • ${esc(DX_DOM[x.d])}`}</div><div class="grid two">`; last = g; } const tp = DX_TIPO[x.t]; out += item(`#/dx/${x.id}`, icBox("clipboard", tp[1]), esc(x.n), x.o, `<div class="tags">${x.cod ? `<span class="tg gray">${x.cod}</span>` : ""}<span class="tg ${tp[1]}">${tp[0]}</span></div>`); });
   return out + "</div>";
 }
 function viewDiagnosticos(){
   const doms = [["","Todos"], ...Object.entries(DX_DOM).filter(([k]) => DX.some(x => String(x.d) === k)).map(([k, v]) => [k, `${k}. ${v}`])];
-  return `${head("Diagnósticos de enfermagem", `${DX.length} diagnósticos · guia rápido`, {back:true})}
-  ${alertBox("info", "Nomes e domínios conforme a taxonomia <b>NANDA-I</b>. As explicações, os exemplos e os cuidados são um guia de estudo próprio do NeoNurse. <b>Para a definição oficial, o código e as características definidoras, consulte o livro NANDA-I (edição vigente)</b> e confira a redação exata do título.")}
+  return `${head("Diagnósticos de enfermagem", `${DX.filter(x => !x.ret).length} diagnósticos da NANDA-I 2024–2026 · código e página do livro`, {back:true})}
+  ${alertBox("info", "Título, código, domínio, classe e página conforme o livro <b>NANDA-I 2024–2026</b>. As explicações e as listas (características definidoras, fatores, população em risco e condições associadas) são <b>resumos próprios do NeoNurse</b>, para estudo. <b>A lista completa e a definição oficial estão no livro, na página indicada em cada diagnóstico.</b>")}
   <div class="seg" style="margin-bottom:12px"><a class="chip on" href="#/diagnosticos">Diagnósticos (NANDA-I)</a><a class="chip" href="#/nic">Intervenções (NIC)</a><a class="chip" href="#/noc">Resultados (NOC)</a></div>
   ${searchBox("q-dx", "Buscar diagnóstico...", state.xq||"")}
   ${chips(doms, state.xdom||"", "data-xdom")}
   <div id="dx-list">${dxList()}</div>`;
 }
 function viewDx(id){
+  if (DX_ALIAS[id]) { location.replace("#/dx/" + DX_ALIAS[id]); return ""; }
   const x = dxById(id); if (!x) return notFound(); addRecent("x:"+id);
-  const tp = DX_TIPO[x.t];
+  const tp = DX_TIPO[x.t], S = x.s || [];
   const L = a => `<ul class="dx-ul">${a.map(i => `<li>${esc(i)}</li>`).join("")}</ul>`;
-  const farms = FARM.filter(f => dxFarm(f).includes(id)), does = DOENCAS.filter(([c]) => FICHAS[c] && dxDoe(c).includes(id));
-  const relh = x.t === "r" ? "Fatores de risco comuns" : "Fatores relacionados comuns";
-  return `${head("", "", {back:true, right:favBtn("x:"+id)})}
+  const farms = FARM.filter(f => dxFarm(f).includes(x.id)), does = DOENCAS.filter(([c]) => FICHAS[c] && dxDoe(c).includes(x.id));
+  const sec = (k, h, arr, hint) => (x.ret ? arr && arr.length : S.includes(k)) ? `<div><h3>${h}</h3>${arr && arr.length ? L(arr) : `<p class="dx-p">${hint || "Veja a lista no livro."}</p>`}</div>` : "";
+  const cat = {p:"Com foco no problema", r:"Potencial para deteriorar (risco)", s:"Potencial para melhorar (promoção da saúde)"}[x.t];
+  const como = x.t === "r" ? `<ol class="dx-ul"><li>Confirme que o problema <b>ainda não existe</b>, mas há fatores de risco presentes.</li><li>Escreva: título + <b>relacionado a</b> (os fatores de risco que você encontrou). Não use “evidenciado por”.</li><li>Se houver população em risco ou condição associada, cite no histórico — elas ajudam a justificar o diagnóstico, mas a enfermagem age sobre os <b>fatores de risco</b>.</li><li>Escolha 1–2 resultados (NOC), pontue o escore atual e a meta, e prescreva as intervenções (NIC) para eliminar ou reduzir os fatores.</li></ol>`
+    : x.t === "s" ? `<ol class="dx-ul"><li>Use quando a pessoa <b>expressa o desejo</b> de melhorar algo que já está razoável.</li><li>Escreva: título + <b>evidenciado por</b> (o que a pessoa disse ou demonstrou).</li><li>Combine metas com ela (NOC) e escolha intervenções (NIC) de ensino e apoio.</li></ol>`
+    : `<ol class="dx-ul"><li>Confira se o paciente tem <b>características definidoras</b> (sinais e sintomas) que você observou ou ele relatou.</li><li>Identifique a <b>causa</b> (fatores relacionados) — é sobre ela que a enfermagem vai agir.</li><li>Escreva: título + <b>relacionado a</b> (fator) + <b>evidenciado por</b> (características). População em risco e condições associadas ajudam no raciocínio, mas não entram no “relacionado a”.</li><li>Escolha os resultados (NOC) com escore atual → meta e prazo, e as intervenções (NIC) com frequência.</li><li>Reavalie a cada plantão: o diagnóstico continua, melhorou ou foi resolvido?</li></ol>`;
+  return `${head("", "", {back:true, right:favBtn("x:"+x.id)})}
   <div class="dx-page">
-    <div class="dx-dom">Domínio ${x.d} • ${esc(DX_DOM[x.d])}</div>
-    <div class="dx-meta"><span>Tipo: ${tp[0]}</span><span>Código: consulte o NANDA-I</span></div>
+    <div class="dx-dom">Domínio ${x.d} • ${esc(DX_DOM[x.d])}${x.cl ? ` · Classe: ${esc(x.cl)}` : ""}</div>
+    <div class="dx-meta">${x.cod ? `<span class="dx-cod">Código ${x.cod}</span>` : ""}<span>${cat}</span>${x.pg ? `<span>Livro NANDA-I 2024–2026: pág. ${x.pg}</span>` : ""}</div>
     <h1 class="dx-t">${esc(x.n)}</h1>
-    ${x.al && x.al.length ? `<div class="dx-al">Também aparece como: ${x.al.map(esc).join(" · ")}</div>` : ""}
-    <div class="dx-def"><div class="dx-def-h">O que quer dizer</div>${esc(x.o)}</div>
+    ${x.ret ? `<div class="hl stop" style="margin-bottom:10px"><div class="hl-h">Atenção</div>Este título <b>não aparece na edição 2024–2026</b> da NANDA-I. Fica aqui só para consulta de materiais antigos. Escolha um diagnóstico atual que corresponda.</div>` : ""}
+    ${x.al && x.al.length ? `<div class="dx-al">Nome em edições anteriores / também aparece como: ${x.al.map(esc).join(" · ")}</div>` : ""}
+    <div class="dx-def"><div class="dx-def-h">O que quer dizer (explicação própria)</div>${esc(x.o)}</div>
     <div class="dx-cols">
-      ${x.f && x.f.length ? `<div><h3>${relh}</h3>${L(x.f)}</div>` : ""}
-      ${x.c && x.c.length ? `<div><h3>Como reconhecer no paciente</h3>${L(x.c)}</div>` : x.t === "r" ? `<div><h3>Como reconhecer</h3><p class="dx-p">Diagnóstico de risco: ainda não há sinais do problema. Ele é escolhido pela presença dos fatores de risco, para prevenir.</p></div>` : ""}
+      ${sec("CD", "Características definidoras", x.c, "Veja a lista no livro.")}
+      ${sec("FR", "Fatores relacionados", x.t !== "r" ? x.f : [])}
+      ${sec("FRisco", "Fatores de risco", x.t === "r" ? x.f : [])}
+      ${sec("POP", "População em risco", x.pop)}
+      ${sec("CA", "Condições associadas", x.ca)}
     </div>
-    <div class="dx-ex"><div class="dx-def-h">Como escrever no prontuário (exemplo)</div>${esc(x.ex)}<div class="dx-hint">${x.t === "r" ? "Estrutura: título + <b>relacionado a</b> (fatores de risco). Não se usa “evidenciado por” em diagnóstico de risco." : x.t === "s" ? "Estrutura: título + <b>evidenciado por</b> (o desejo ou comportamento que mostra a disposição)." : "Estrutura: título + <b>relacionado a</b> (causa) + <b>evidenciado por</b> (sinais e sintomas que você observou)."}</div><button class="chip" data-copy="${esc(x.ex)}" style="margin-top:10px">Copiar exemplo</button></div>
+    <p class="dx-p" style="font-size:12.5px">Listas em resumo próprio. ${x.pg ? `A lista oficial completa está na pág. ${x.pg} do livro.` : ""} <b>População em risco</b> = grupos mais vulneráveis (idade, situação); <b>condições associadas</b> = doenças, tratamentos ou procedimentos que a enfermagem não modifica sozinha.</p>
+    <div class="dx-ex"><div class="dx-def-h">Como escrever no prontuário (exemplo)</div>${esc(x.ex)}<button class="chip" data-copy="${esc(x.ex)}" style="margin-top:10px;display:block">Copiar exemplo</button></div>
+    <div class="block" style="margin-top:14px"><h3><span class="dot" style="background:${cor("blue")}"></span>Como usar este diagnóstico — passo a passo</h3>${como}</div>
     <div class="dx-cols">
       <div><h3>Resultados esperados (NOC)</h3><div class="tags">${(x.noc||[]).map(nocA).join("")}</div></div>
       <div><h3>Intervenções (NIC)</h3><div class="tags">${(x.nic||[]).map(nicA).join("")}</div></div>
@@ -615,7 +628,7 @@ function viewDx(id){
     <div class="block" style="margin-top:14px"><h3><span class="dot" style="background:${cor("green")}"></span>Cuidados / prescrição de enfermagem</h3>${L(x.cuid||[])}</div>
     ${does.length ? `<div class="sec">Aparece nas doenças</div><div class="tags">${does.map(([c, n]) => `<a class="tg doe" href="#/doenca/${c}">${esc(n)} ›</a>`).join("")}</div>` : ""}
     ${farms.length ? `<div class="sec">Medicamentos em que este diagnóstico é sugerido (${farms.length})</div><div class="tags">${farms.map(f => `<a class="tg gray" href="#/farmaco/${f.id}">${esc(f.n)}</a>`).join("")}</div>` : ""}
-    <p class="dx-foot">Referência oficial: NANDA International. <i>Diagnósticos de enfermagem da NANDA-I: definições e classificação</i> — consulte a edição vigente para definição, código, características definidoras e fatores oficiais. Texto desta página: guia educativo próprio do NeoNurse.</p>
+    <p class="dx-foot">Referência: NANDA International. <i>Diagnósticos de enfermagem da NANDA-I: definições e classificação 2024–2026</i>. Código, título, domínio, classe e página seguem o livro; explicações e listas são texto educativo próprio do NeoNurse.</p>
   </div>`;
 }
 
@@ -648,6 +661,7 @@ function viewNic(id){
     <div class="dx-def"><div class="dx-def-h">O que é</div>${esc(x.o)}</div>
     <h3 class="nn-h3">Na prática, o que fazer</h3><ul class="dx-ul">${x.a.map(i => `<li>${esc(i)}</li>`).join("")}</ul>
     <div class="dx-ex"><div class="dx-def-h">Como escrever na prescrição de enfermagem</div>Use verbos de ação no infinitivo, com o que, como, quando e com que frequência. Ex.: “${esc(x.a[0])}” + a frequência (ex.: de 6/6 h, a cada plantão, antes das refeições) + quem executa, quando necessário.<div class="dx-hint">A intervenção NIC é o nome do conjunto de cuidados; na prescrição você escreve as <b>ações</b> (atividades) que fará.</div></div>
+    <div class="dx-ex"><div class="dx-def-h">Como usar esta intervenção — passo a passo</div><ol class="dx-ul"><li><b>Parta do diagnóstico:</b> confirme que o paciente tem um diagnóstico de enfermagem${dxs.length ? ` em que esta intervenção se encaixa (ex.: <b>${esc(dxs[0].n)}</b>)` : ""}.</li><li><b>Defina o resultado esperado (NOC)</b> que você quer alcançar, com escore atual e meta.</li><li><b>Escolha as atividades</b> da lista acima que servem para esse paciente — não precisa usar todas.</li><li><b>Escreva na prescrição</b> cada atividade com verbo no infinitivo + frequência/horário (ex.: “${esc((x.a[1]||x.a[0]))}” de 6/6 h).</li><li><b>Execute, observe a resposta e registre</b> na evolução. Se a meta não estiver sendo atingida, troque ou acrescente atividades.</li></ol></div>
     ${dxs.length ? `<div class="sec">Usada nos diagnósticos</div>${dxChips(dxs.map(d => d.id))}` : ""}
     <p class="dx-foot">Referência oficial: <i>Classificação das Intervenções de Enfermagem (NIC)</i> — consulte a edição vigente para definição, código e atividades oficiais. Texto desta página: guia educativo próprio do NeoNurse.</p>
   </div>`;
@@ -664,7 +678,8 @@ function viewNoc(id){
     <div class="dx-def"><div class="dx-def-h">O que mede</div>${esc(x.o)}</div>
     <h3 class="nn-h3">O que observar para pontuar (indicadores)</h3><ul class="dx-ul">${x.ind.map(i => `<li>${esc(i)}</li>`).join("")}</ul>
     <h3 class="nn-h3">Escala de 1 a 5</h3><div class="noc-scale">${pts.map((p, i) => `<div class="noc-p p${i+1}"><b>${i+1}</b><span>${esc(p.replace(/^\d+ = /, ""))}</span></div>`).join("")}</div>
-    <div class="dx-ex"><div class="dx-def-h">Como usar no plano de cuidados</div>Pontue na admissão (escore atual) e defina a meta (escore esperado) e o prazo. Ex.: “${esc(x.n)}: atual 2 → meta 4 em 72 h”. Reavalie a cada evolução.<div class="dx-hint">5 é sempre o melhor resultado; a meta precisa ser realista para o paciente.</div></div>
+    <div class="dx-ex"><div class="dx-def-h">Como usar este resultado — passo a passo</div><ol class="dx-ul"><li><b>Escolha 2 a 4 indicadores</b> da lista acima que fazem sentido para o paciente.</li><li><b>Pontue cada indicador de 1 a 5</b> usando a escala (${esc(es[0]).toLowerCase()}). A média ou o menor valor é o <b>escore atual</b>.</li><li><b>Defina a meta</b> (escore esperado) e o <b>prazo</b> — ex.: subir de 2 para 4 em 72 h.</li><li><b>Prescreva as intervenções (NIC)</b> que vão levar à meta.</li><li><b>Reavalie</b> a cada plantão/evolução com a mesma escala e registre: melhorou, manteve ou piorou.</li></ol></div>
+    <div class="dx-ex"><div class="dx-def-h">Exemplo de registro</div>Pontue na admissão (escore atual) e defina a meta (escore esperado) e o prazo. Ex.: “${esc(x.n)}: atual 2 → meta 4 em 72 h”. Reavalie a cada evolução.<div class="dx-hint">5 é sempre o melhor resultado; a meta precisa ser realista para o paciente.</div></div>
     ${dxs.length ? `<div class="sec">Usado nos diagnósticos</div>${dxChips(dxs.map(d => d.id))}` : ""}
     <p class="dx-foot">Referência oficial: <i>Classificação dos Resultados de Enfermagem (NOC)</i> — consulte a edição vigente para definição, código e indicadores oficiais. Texto desta página: guia educativo próprio do NeoNurse.</p>
   </div>`;
